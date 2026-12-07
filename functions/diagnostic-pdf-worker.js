@@ -1,0 +1,3 @@
+const {parentPort,workerData}=require('node:worker_threads');
+const {PDFDocument}=require('pdf-lib');
+(async()=>{try{const doc=await PDFDocument.load(workerData,{updateMetadata:false});if(doc.getPageCount()>3)throw Error('Pages');const form=doc.getForm();if(form.getFields().length!==6||form.hasXFA())throw Error('Fields');const text=(name,max)=>{const value=form.getTextField(name).getText()||'';if(value.length>max)throw Error('Length');return value;};const values={requestId:text('dtm_request',100),grant:text('dtm_grant',64),name:text('diagnostic_name',150),notes:text('diagnostic_notes',6000),partsOrdered:text('diagnostic_parts',6000),noParts:form.getCheckBox('no_parts').isChecked()};parentPort.postMessage({ok:true,values});}catch{parentPort.postMessage({ok:false});}})();

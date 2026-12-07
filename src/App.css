@@ -1010,3 +1010,5 @@ dd {
 .customer-payment-summary .field-grid p { margin:4px 0; }
 .customer-payment-summary summary { cursor:pointer; font-weight:650; }
 .customer-payment-inline { display:block; margin-top:8px; color:#20513d; }
+
+.diagnostic-page .workflow-option input[type=checkbox]{display:inline-block;width:auto;margin:0 8px 0 0}.diagnostic-page fieldset{border:0;padding:0;min-width:0}.diagnostic-share{margin:16px 0;padding:14px;background:#f1f6fa;border:1px solid #d0dce7;border-radius:8px}.diagnostic-share input{width:100%;box-sizing:border-box}

@@ -3,6 +3,7 @@ export default function DiagnosticResults({repair,busy,onSave,onComplete}){
  const finished=Boolean(repair.mechanic?.completedAt||repair.workflowStatus==='complete');
  const [completed,setCompleted]=useState(false),[hasCharge,setHasCharge]=useState((repair.customerAccount?.chargeCents||0)>0);
  return <><p>Enter the diagnostic results and parts ordered.</p>
+ {repair.diagnosticSubmission&&<p className="success-message">Diagnostic responses submitted by {repair.diagnosticSubmission.by} · {new Date(repair.diagnosticSubmission.at).toLocaleString()}{repair.diagnosticSubmission.file?.url&&<> · <a href={repair.diagnosticSubmission.file.url} target="_blank" rel="noreferrer">View submitted diagnostic PDF</a></>}. Staff can edit the saved results below; the submitted PDF remains the original response.</p>}
  {!finished&&<label className="workflow-option"><input type="checkbox" checked={completed} disabled={busy} onChange={e=>setCompleted(e.target.checked)}/> Repair completed during diagnostics</label>}
  <form onSubmit={e=>{e.preventDefault();const input=Object.fromEntries(new FormData(e.currentTarget));if(completed)onComplete({...input,chargeAmount:hasCharge?input.chargeAmount:'0',note:input.notes});else onSave(input)}}>
   <label>Diagnostic notes / repair notes<textarea name="notes" required maxLength={6000} rows={4} defaultValue={repair.diagnosticNotes||''}/></label>

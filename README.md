@@ -149,3 +149,20 @@ Use **+ New repair** to enter a request. The NEW form excludes Parts and invoice
 Saved record views retain invoices and attachments; existing historical records and shop-supply invoice requirements are unchanged. To enter supplies, open **Shop supplies**, then use **+ New shop supplies**. The contextual creation button is restricted to repair-entry roles.
 
 Verification includes 19 service tests, actual rendered form/role/dashboard checks, and isolated browser checks of default navigation, payer validation, new repair → automatic link dialog, Completed history, shop entry, and Accounting-only access. No production repair, payment, mechanic capability or outgoing email was created for these UI/form tests. Screenshot dashboard-sample-2026-11-22.png uses synthetic sample data. Hosting serves index-TGEpqmoe.js with no-store HTML; old Invoice Admin and Invoice Dashboard titles are absent from the deployed bundle.
+
+
+## Diagnostic response links and fillable PDFs — December 7, 2026
+
+The Friday diagnostic list now includes a private response link and a separate fillable PDF for each appointment still awaiting diagnostic findings. The email subject/date/customer/time format, Friday 4 PM Indiana schedule and booking cutoff remain. An early manual list does not cancel the scheduled Friday list. Existing emails already delivered are unchanged.
+
+The diagnostic person can use either method:
+1. Open the link without signing in, enter their name, findings, and parts ordered/needed (or select no parts needed), review, confirm, and submit.
+2. Fill and save the attached PDF on a laptop, open its submission link, upload the saved PDF, review the extracted responses, confirm, and submit. Upload alone does not submit. Use online entry if the viewer cannot preserve PDF form fields. The PDF does not send itself from an arbitrary PDF viewer.
+
+Submission updates the existing request to Awaiting repair decision, retains a completed PDF and dated attribution/history, and closes the response link. Staff continues Step 4: save the agreed charge (including explicit $0.00), choose the mechanic and send the work order. No automatic mechanic assignment or payment is made. Staff can correct findings and use Create diagnostic response link / Create a new diagnostic link for a fresh response. Submitted PDFs remain available in Step 3 and the repair record; a later staff edit does not rewrite the original submitted PDF.
+
+Private links last up to 30 days and cover one eligible scheduled request only. Submission, denial/completion, or a saved staff change to the request makes the previous link unusable. Anyone holding a valid link can view that request and submit its diagnostic response; share it only with the diagnostic person. No billing, accounting, other customers or admin controls are exposed. PDF uploads must be the bound fillable form, up to 4.5 MB. Unsupported/flattened, wrong-request and expired forms cannot submit. Validated responses are used to generate a clean completed PDF; uploaded executable PDF content is not retained.
+
+Implementation: functions/diagnostics.js, diagnostic-pdf.js and isolated diagnostic-pdf-worker.js; public token-scoped /api/diagnostic/{view,pdf,preview,submit}; staff /api/workflow/diagnostic-link is restricted to Full Admin/Admin/Repairs roles. Accounting can read saved diagnostic documents but cannot issue diagnostic response grants. Firestore client access remains denied. New drivewiseDiagnostic* collections and private drivewiseInvoices/<repair>/diagnostic-*.pdf objects follow the existing automatic DriveWise backup selection. No separate credentials or backup policy change was needed. Temporary PDF previews expire after 20 minutes for submission purposes.
+
+Verification: 93 backend/source tests, lint/build, laptop/phone browser online and PDF submissions, staff Step4 charge gate, PDF canonical fields/widget values/appearances and rendered page. All business-flow QA used synthetic fixtures; no production repair, appointment, payment or email was created or changed for QA.

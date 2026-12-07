@@ -15,6 +15,7 @@ const {setGlobalOptions} = require("firebase-functions/v2");
 const logger = require("firebase-functions/logger");
 
 const {workflowService}=require("./intake-workflow");
+const {diagnosticService,available:diagnosticAvailable}=require('./diagnostics');
 
 admin.initializeApp();
 setGlobalOptions({maxInstances: 1});
@@ -33,7 +34,11 @@ const mechanicLinks=db.collection('drivewiseMechanicLinks');
 const customer=customerWorkflow({db,stateRef,workCollection:mechanicWork});
 const corrections=correctionService({db,stateRef,logChange:logStateChange});
 const moveInvoice=invoiceTransferService({db,stateRef,logChange:logStateChange});
-const workflow=workflowService({db,stateRef,workCollection:mechanicWork,links:mechanicLinks,customer});
+const diagnostics=diagnosticService({db,stateRef,
+ saveFile:async(id,file)=>{const storagePath=`drivewiseInvoices/${id}/diagnostic-${file.id}.pdf`;const bucket=await saveInvoiceBufferToStorage(storagePath,file.bytes,file.type);return {id:file.id,name:file.name,type:file.type,storagePath,bucket};},
+ removeFile:file=>storage.bucket(file.bucket).file(file.storagePath).delete(),
+});
+const workflow=workflowService({db,stateRef,workCollection:mechanicWork,links:mechanicLinks,customer,diagnostics});
 const mechanic=createMechanicService({
  repo:{link:async key=>(await mechanicLinks.doc(key).get()).data(),work:async id=>(await mechanicWork.doc(id).get()).data(),putLink:(key,value)=>mechanicLinks.doc(key).create(value),mutate:(id,change)=>customer.mutateWork(id,change)},
  readRepair:async id=>(await readState()).repairs.find(r=>r.id===id),
@@ -255,6 +260,7 @@ async function drivewiseState(session) {
 async function enrichDrivewiseRepairs(repairs) {
   return Promise.all((repairs || []).map(async (repair) => ({
     ...repair,
+    ...(repair.diagnosticSubmission?.file?.storagePath?{diagnosticSubmission:{...repair.diagnosticSubmission,file:{...repair.diagnosticSubmission.file,url:await signedStorageUrl(repair.diagnosticSubmission.file.storagePath,repair.diagnosticSubmission.file.bucket)}}}:{}),
     notesFile: repair.notesFile?.storagePath
       ? {
         ...repair.notesFile,
@@ -783,6 +789,21 @@ function routePath(request) {
 exports.drivewiseApi = onRequest({cors: true, invoker: "public",timeoutSeconds:120}, async (request, response) => {
   try {
     const path = routePath(request);
+    if(request.method==='POST'&&['/diagnostic/view','/diagnostic/pdf','/diagnostic/preview','/diagnostic/submit'].includes(path)){
+      response.set('Cache-Control','private, no-store');
+      if(request.get('origin')!=='https://drivewise.web.app')throw Object.assign(Error('Open the diagnostic link directly.'),{statusCode:403});
+      const input=request.body||{};
+      if(path==='/diagnostic/preview'){
+        const rate=db.collection('drivewiseDiagnosticRate').doc(hashToken(request.ip||'unknown')+'-'+Math.floor(Date.now()/3600000));
+        await db.runTransaction(async tx=>{const row=await tx.get(rate);if((row.data()?.count||0)>=30)throw Object.assign(Error('Too many PDF uploads. Please try again later.'),{statusCode:429});tx.set(rate,{count:(row.data()?.count||0)+1,expiresAt:admin.firestore.Timestamp.fromMillis(Date.now()+86400000)});});
+      }
+      if(path==='/diagnostic/pdf'){response.set('Content-Type','application/pdf').set('Content-Disposition','attachment; filename="DTM-diagnostic-fillable.pdf"').send(await diagnostics.pdf(input.token));return;}
+      const result=path==='/diagnostic/view'?await diagnostics.view(input.token):path==='/diagnostic/preview'?await diagnostics.preview(input.token,input):await diagnostics.submit(input.token,input);
+      sendJson(response,200,result);return;
+    }
+    if(request.method==='POST'&&path==='/workflow/diagnostic-link'){
+      await requireAdmin(request,['full','admin','schedule']);sendJson(response,200,await diagnostics.issue(clean(request.body?.repairId)));return;
+    }
     if(path==='/workflow/document'&&request.method==='GET'){
       await requireAdmin(request,['full','admin','schedule','accounting']);
       const bytes=await require('node:fs/promises').readFile(require('node:path').join(__dirname,'assets','DriveWise Workflow.docx'));
@@ -814,7 +835,10 @@ exports.drivewiseApi = onRequest({cors: true, invoker: "public",timeoutSeconds:1
       await requireAdmin(request,['full']);const result=await workflow.digest(request.body?.date);const delivery=await workflow.flush(1);sendJson(response,200,{ok:true,...result,...delivery});return;
     }
     if(request.method==='GET'&&path==='/workflow/pdf'){
-      await requireAdmin(request,['full','admin','schedule','accounting']);response.set('Content-Type','application/pdf').set('Content-Disposition','attachment; filename="DTM-diagnostic.pdf"').send(await workflow.pdf(clean(request.query?.repairId)));return;
+      const session=await requireAdmin(request,['full','admin','schedule','accounting']),id=clean(request.query?.repairId),repair=(await readState()).repairs.find(r=>r.id===id);
+      let bytes;
+      if(['full','admin','schedule'].includes(session.role)&&diagnosticAvailable(repair)){const grant=await diagnostics.issue(id);bytes=await diagnostics.pdf(grant.url.split('=')[1]);}else bytes=await workflow.pdf(id);
+      response.set('Cache-Control','private, no-store').set('Content-Type','application/pdf').set('Content-Disposition','attachment; filename="DTM-diagnostic.pdf"').send(bytes);return;
     }
     if(request.method==='POST'&&['/workflow/create','/workflow/edit','/workflow/review','/workflow/schedule','/workflow/diagnostic','/workflow/activate'].includes(path)){
       const session=await requireAdmin(request,['full','admin','schedule']),input=request.body||{},action=path.split('/').pop();

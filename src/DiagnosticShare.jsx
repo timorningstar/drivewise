@@ -1,0 +1,6 @@
+import {useState} from 'react'
+export default function DiagnosticShare({repair,request}){
+ const [url,setUrl]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[copied,setCopied]=useState(false)
+ async function create(){setBusy(true);setError('');try{const result=await request('/api/workflow/diagnostic-link',{repairId:repair.id});setUrl(result.url);setCopied(false)}catch(e){setError(e.message)}finally{setBusy(false)}}
+ return <div className="diagnostic-share"><button type="button" disabled={busy} onClick={create}>{repair.diagnosticSubmission?'Create a new diagnostic link':'Create diagnostic response link'}</button>{url&&<><label>Share this private link with the diagnostic person<input readOnly value={url} onFocus={e=>e.target.select()}/></label><button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(url);setCopied(true)}catch{setError('Select the link above and copy it.')}}}>{copied?'Link copied':'Copy link'}</button><p>No sign-in required. Valid for 30 days, until submitted, or until staff changes this request. Anyone with the link can view this customer’s diagnostic request.</p></>}{error&&<p role="alert" className="error-message">{error}</p>}</div>
+}

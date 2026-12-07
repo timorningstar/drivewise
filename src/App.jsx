@@ -2,6 +2,7 @@ import{canReopenRepair,canEditRepair}from'./repair-correction-access'
 import CustomerPaymentSummary from './CustomerPaymentSummary'
 import RepairDateRange from './RepairDateRange'
 import MechanicPage from './MechanicPage'
+import DiagnosticPage from './DiagnosticPage'
 import IntakeWorkflow from './IntakeWorkflow'
 import DrivewiseSetup from './DrivewiseSetup'
 import CustomerApplication from './CustomerApplication'
@@ -1061,6 +1062,7 @@ function DrivewiseAdminApp() {
 
           {repairForm.correctionHistory?.length>0&&<details className="invoice-history"><summary>Repair correction history</summary>{repairForm.correctionHistory.map(entry=><article key={entry.id}><strong>{entry.openedBy} · {new Date(entry.openedAt).toLocaleString()}</strong><p className="repair-description">Reason: {entry.reason}</p>{entry.finishedAt&&<p>Corrections saved by {entry.finishedBy} · {new Date(entry.finishedAt).toLocaleString()}</p>}</article>)}</details>}
           {repairForm.id&&<CustomerPaymentSummary account={data.repairs.find(r=>r.id===repairForm.id)?.customerAccount||repairForm.customerAccount}/>}
+          {repairForm.diagnosticSubmission?.file?.url&&<p><a href={repairForm.diagnosticSubmission.file.url} target="_blank" rel="noreferrer">View submitted diagnostic PDF</a> · {repairForm.diagnosticSubmission.by} · {new Date(repairForm.diagnosticSubmission.at).toLocaleString()}</p>}
           <div className="field-grid">
             <label>
               Repair date *
@@ -2005,9 +2007,10 @@ function adminRoleLabel(accessLevel) {
 }
 
 function App() {
+  const [diagnosticToken]=useState(()=>{const params=new URLSearchParams(window.location.hash.slice(1)),token=params.get('diagnostic');if(token){sessionStorage.setItem('drivewise-diagnostic-link',token);window.history.replaceState(null,'',window.location.pathname+'#diagnostic');return token;}return window.location.hash==='#diagnostic'?sessionStorage.getItem('drivewise-diagnostic-link'):null;});
   const [mechanicToken]=useState(()=>{const params=new URLSearchParams(window.location.hash.slice(1));const token=params.get('mechanic');if(token){sessionStorage.setItem('drivewise-mechanic-link',token);window.history.replaceState(null,'',window.location.pathname+'#mechanic');return token;}return window.location.hash==='#mechanic'?sessionStorage.getItem('drivewise-mechanic-link'):null;});
   if(WORKFLOW&&window.location.hash==='#apply')return <CustomerApplication/>
-  return mechanicToken?<MechanicPage token={mechanicToken}/>:<DrivewiseAdminApp />
+  return diagnosticToken?<DiagnosticPage token={diagnosticToken}/>:mechanicToken?<MechanicPage token={mechanicToken}/>:<DrivewiseAdminApp />
 }
 
 export default App
