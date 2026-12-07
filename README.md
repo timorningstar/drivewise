@@ -168,3 +168,10 @@ Implementation: functions/diagnostics.js, diagnostic-pdf.js and isolated diagnos
 Verification: 93 backend/source tests, lint/build, laptop/phone browser online and PDF submissions, staff Step4 charge gate, PDF canonical fields/widget values/appearances and rendered page. All business-flow QA used synthetic fixtures; no production repair, appointment, payment or email was created or changed for QA.
 
 The app’s **Workflow guide** download was updated December 7, 2026, retaining Tim’s simple two-page format. It now explains the Friday diagnostic link and fillable PDF, review/confirmation, saved results/PDF, link expiry and staff corrections, followed by staff Step 4. The bundled document and source/OneDrive copies match.
+
+
+### Safe diagnostic email previews — December 7, 2026
+
+A diagnostic sample link can open the same entry/review screen with Submit, download and upload disabled. Sample snapshots contain only displayed customer/vehicle/repair fields in a URL fragment, never a production request ID or diagnostic grant. The fragment is not sent to Hosting or diagnostic endpoints. A prominent SAMPLE ONLY banner explains that nothing is saved. Entry/review stays in browser memory; refresh restores the displayed snapshot from tab session storage. Preview links expose the included snapshot to their holder, like the attached PDF, so do not publish or share them outside intended recipients. Do not use sample links for actual diagnostic work. Normal diagnostic bearer links and server validation remain unchanged.
+
+Verified synthetic sample and both exact emailed live preview URLs: form opens, review works, confirmation cannot enable Submit, no API requests. Existing online/PDF production flows still pass synthetic browser checks.95 backend/source tests, lint/build and diff checks pass.
