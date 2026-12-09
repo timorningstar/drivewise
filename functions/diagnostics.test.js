@@ -32,7 +32,7 @@ test('online submission validates required fields, advances the existing request
 });
 test('fillable PDF retains exact fields and request binding, preview has no business effect, and confirmed upload uses parsed values',async()=>{
  const f=fixture(),t=token(await f.service.issue('sample-request')),bytes=await f.service.pdf(t),doc=await PDFDocument.load(bytes);
- assert.equal(doc.getPageCount(),1);assert.deepEqual(doc.getForm().getFields().map(f=>f.getName()).sort(),['diagnostic_name','diagnostic_notes','diagnostic_parts','dtm_grant','dtm_request','no_parts']);
+ assert.equal(doc.getPageCount(),1);assert.deepEqual(doc.getForm().getFields().map(f=>f.getName()).sort(),['diagnostic_hours','diagnostic_name','diagnostic_notes','diagnostic_parts','dtm_grant','dtm_request','no_parts']);
  const saved=await filled(bytes),preview=await f.service.preview(t,{data:saved.toString('base64')});assert.equal(preview.values.name,'PDF Diagnostician');assert.equal(f.repair().revision,3);assert.equal(f.files.size,0);
  await f.service.submit(t,{...input(),previewId:preview.previewId,name:'Forged replacement'});assert.equal(f.repair().diagnosticPerson,'PDF Diagnostician');assert.equal(f.repair().diagnosticSubmission.source,'fillable-pdf');
  const stored=await parseDiagnosticPdf([...f.files.values()][0]);assert.equal(stored.notes,'Inspected brake pads');assert.equal(stored.grant,'');
@@ -50,10 +50,27 @@ test('concurrent duplicate submit keeps exactly one PDF and a stale staff edit c
 });
 test('appointment email includes a separate diagnostic link and fillable attachment for each appointment',async()=>{
  const f=fixture(),form=await f.service.emailForm(f.repair(),'weekly');const email=await message({id:'weekly',kind:'digest',date:'2026-12-14',recipients:['sample@example.test'],diagnosticForms:true,repairs:[{...f.repair(),diagnosticUrl:form.url,diagnosticPdf:form.bytes.toString('base64')}]});
- assert.equal(email.subject,'DTM Car Diagnostic Monday');assert.match(email.text,/Monday, December 14/);assert.match(email.text,/Sample Customer — 3:30 PM/);assert(email.text.includes(form.url));assert.match(email.text,/save it, and upload/);assert.equal(email.attachments.length,1);assert.equal((await PDFDocument.load(Buffer.from(email.attachments[0].contentBytes,'base64'))).getForm().getFields().length,6);
+ assert.equal(email.subject,'DTM Car Diagnostic Monday');assert.match(email.text,/Monday, December 14/);assert.match(email.text,/Sample Customer — 3:30 PM/);assert(email.text.includes(form.url));assert.match(email.text,/save it, and upload/);assert.equal(email.attachments.length,1);assert.equal((await PDFDocument.load(Buffer.from(email.attachments[0].contentBytes,'base64'))).getForm().getFields().length,7);
 });
 
 test('a staff edit arriving during PDF storage aborts submission and removes the uncommitted file',async()=>{
  const f=fixture({onSave:rows=>{const r=rows.get('appState/drivewise').state.repairs[0];r.revision++;r.diagnosticNotes='Staff update while saving';}}),t=token(await f.service.issue('sample-request'));
  await assert.rejects(f.service.submit(t,input()),{statusCode:409});assert.equal(f.files.size,0);assert.equal(f.repair().diagnosticNotes,'Staff update while saving');assert.equal(f.repair().workflowStatus,'diagnostic_scheduled');
+});
+
+test('online diagnostic hours override is validated, audited, and separate from mechanic work',async()=>{
+ const f=fixture(),t=token(await f.service.issue('sample-request'));
+ for(const diagnosticHours of [-1,25,'1.234','abc'])await assert.rejects(f.service.submit(t,{...input(),diagnosticHours}),/diagnostic hours/)
+ assert.equal(f.repair().revision,3);assert.equal(f.files.size,0)
+ await f.service.submit(t,{...input(),diagnosticHours:'1.5'});assert.equal(f.repair().diagnosticHours,1.5);assert.equal(f.repair().diagnosticHoursHistory[0].by,'Sample Diagnostician');assert.equal(f.repair().mechanic,undefined)
+ const next=token(await f.service.issue('sample-request'));await f.service.submit(next,{...input(),revision:4,diagnosticHours:'0'});assert.equal(f.repair().diagnosticHours,0);assert.equal(f.repair().diagnosticHoursHistory[1].from,1.5)
+ const reset=token(await f.service.issue('sample-request'));await f.service.submit(reset,{...input(),revision:5,diagnosticHours:''});assert.equal(f.repair().diagnosticHours,null)
+});
+
+test('new and previously issued six-field PDFs both round trip diagnostic hours safely',async()=>{
+ const f=fixture(),t=token(await f.service.issue('sample-request')),bytes=await f.service.pdf(t),doc=await PDFDocument.load(await filled(bytes));doc.getForm().getTextField('diagnostic_hours').setText('0.75')
+ const preview=await f.service.preview(t,{data:Buffer.from(await doc.save()).toString('base64')});assert.equal(preview.values.diagnosticHours,.75);await f.service.submit(t,{...input(),previewId:preview.previewId});assert.equal(f.repair().diagnosticHours,.75)
+ assert.equal((await parseDiagnosticPdf([...f.files.values()][0])).diagnosticHours,'0.75')
+ const legacy=await PDFDocument.load(await filled(bytes));legacy.getForm().removeField(legacy.getForm().getTextField('diagnostic_hours'))
+ const parsed=await parseDiagnosticPdf(Buffer.from(await legacy.save()));assert.equal(parsed.name,'PDF Diagnostician');assert.equal(parsed.diagnosticHours,undefined)
 });

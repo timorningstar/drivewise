@@ -21,3 +21,11 @@ test('new setup separates functions and an older open form remains compatible',(
  const older={...defaults};delete older.diagnosticDay;delete older.diagnosticTimes;
  assert.equal(validateSettings(older,result).diagnosticDay,3);assert.deepEqual(validateSettings(older,result).diagnosticTimes,['14:00','14:30']);
  });
+
+test('diagnostic default starts at two hours, validates fractions/zero and preserves changed default from old forms',()=>{
+ assert.equal(readSettings().diagnosticDefaultHours,2)
+ const changed=validateSettings({...defaults,diagnosticDefaultHours:'1.25'});assert.equal(changed.diagnosticDefaultHours,1.25)
+ assert.equal(validateSettings({...defaults,diagnosticDefaultHours:0}).diagnosticDefaultHours,0)
+ const old={...defaults};delete old.diagnosticDefaultHours;assert.equal(validateSettings(old,changed).diagnosticDefaultHours,1.25)
+ for(const value of ['',-1,25,'1.234','n/a',true])assert.throws(()=>validateSettings({...defaults,diagnosticDefaultHours:value}))
+});

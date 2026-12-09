@@ -1,8 +1,10 @@
+const {diagnosticHours}=require('./diagnostic-hours');
 const {randomUUID}=require('node:crypto');
 const fail=message=>{throw Object.assign(Error(message),{statusCode:400});};
 const validEmail=value=>typeof value==='string'&&value.length<=254&&/^\S+@[^\s@]+\.[^\s@]+$/.test(value);
 const clean=value=>String(value||'').trim().toLowerCase();
 const defaults={
+ diagnosticDefaultHours:2,
  diagnosticDay:1,
  diagnosticTimes:['15:30','15:50','16:10'],
  carRepairRequestEmails:['carapp@downtownmin.org','carrepair@downtownmin.org'],
@@ -30,6 +32,7 @@ function readSettings(source={}){
  const legacy=[source.applicationEmail,source.repairEmail].filter(Boolean);
  return {
   ...diagnosticSchedule(source),
+  diagnosticDefaultHours:diagnosticHours(source.diagnosticDefaultHours??defaults.diagnosticDefaultHours),
   carRepairRequestEmails:requestEmails(source.carRepairRequestEmails??(legacy.length?legacy:defaults.carRepairRequestEmails)),
   accountingEmail:source.accountingEmail||defaults.accountingEmail,
   diagnosticEmail:source.diagnosticEmail||defaults.diagnosticEmail,
@@ -39,7 +42,7 @@ function readSettings(source={}){
 }
 function validateSettings(input,previous=defaults){
  // Accept an already-open older settings form during rollout without losing its recipients.
- const next={...diagnosticSchedule(input,previous),carRepairRequestEmails:requestEmails(input.carRepairRequestEmails??[input.applicationEmail,input.repairEmail].filter(Boolean))};
+ const next={diagnosticDefaultHours:diagnosticHours(input.diagnosticDefaultHours===undefined?(previous.diagnosticDefaultHours??2):input.diagnosticDefaultHours),...diagnosticSchedule(input,previous),carRepairRequestEmails:requestEmails(input.carRepairRequestEmails??[input.applicationEmail,input.repairEmail].filter(Boolean))};
  for(const key of ['accountingEmail','diagnosticEmail','contactEmail']){
   const value=clean(input[key]||(key==='contactEmail'?input.repairEmail:''));
   if(!validEmail(value))fail('Enter a valid email address for each notification function.');next[key]=value;

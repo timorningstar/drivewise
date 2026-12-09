@@ -1,3 +1,4 @@
+const {diagnosticHours,diagnosticHoursPatch}=require('./diagnostic-hours');
 const d=require('./intake-domain');
 const {randomUUID}=require('node:crypto');
 const {diagnosticForm,parseDiagnosticPdf,pdfBytes}=require('./diagnostic-pdf');
@@ -7,7 +8,7 @@ function diagnosticValues(input){
  if(!name||name.length>150)d.fail('Enter the name of the person completing diagnostics.');
  if(!notes||notes.length>6000)d.fail('Enter diagnostic findings, up to 6,000 characters.');
  if(partsOrdered.length>6000||(!noParts&&!partsOrdered))d.fail('List the parts ordered or needed, or confirm no parts are needed.');
- return {name,notes,partsOrdered,noParts};
+ return {name,notes,partsOrdered,noParts,...(Object.hasOwn(input,'diagnosticHours')?{diagnosticHours:diagnosticHours(input.diagnosticHours,{optional:true})}:{})};
 }
 const available=r=>r&&r.recordType!=='shopSupply'&&!r.historicalComplete&&r.eligibility?.decision==='eligible'&&r.diagnostic&&['diagnostic_scheduled','awaiting_repair'].includes(r.workflowStatus);
 const appointment=r=>JSON.stringify(r.diagnostic);
@@ -68,7 +69,7 @@ function diagnosticService({db,stateRef,saveFile,removeFile,now=Date.now}){
      if(old?.operationId===input.operationId&&old.grant===key)return false;
      if(!link||link.expiresAt<=now()||!available(r))d.fail('This request is no longer accepting diagnostic responses.',410);
      if(r.revision!==link.revision||r.revision!==input.revision||appointment(r)!==link.appointment)d.fail('Staff changed this request. Ask for a current diagnostic link before submitting.',409);
-     const next=d.audit({...r,diagnosticNotes:values.notes,partsOrdered:values.noParts?'No parts needed'+(values.partsOrdered?' - '+values.partsOrdered:''):values.partsOrdered,diagnosticPerson:values.name,...(r.diagnosticSubmission?{diagnosticSubmissionHistory:[...(r.diagnosticSubmissionHistory||[]),r.diagnosticSubmission]}:{}),diagnosticSubmission:{at:new Date(now()).toISOString(),by:values.name,source,file,sourceHash},workflowStatus:'awaiting_repair'},'Diagnostic results submitted',values.name,source==='fillable-pdf'?'Confirmed results from saved fillable PDF':'Confirmed results entered through diagnostic link');
+     const next=d.audit({...r,...diagnosticHoursPatch(r,values,values.name,new Date(now()).toISOString()),diagnosticNotes:values.notes,partsOrdered:values.noParts?'No parts needed'+(values.partsOrdered?' - '+values.partsOrdered:''):values.partsOrdered,diagnosticPerson:values.name,...(r.diagnosticSubmission?{diagnosticSubmissionHistory:[...(r.diagnosticSubmissionHistory||[]),r.diagnosticSubmission]}:{}),diagnosticSubmission:{at:new Date(now()).toISOString(),by:values.name,source,file,sourceHash,...(values.diagnosticHours!==undefined?{diagnosticHours:values.diagnosticHours}:{})},workflowStatus:'awaiting_repair'},'Diagnostic results submitted',values.name,source==='fillable-pdf'?'Confirmed results from saved fillable PDF':'Confirmed results entered through diagnostic link');
      state.repairs=state.repairs.map(row=>row.id===r.id?next:row);tx.set(stateRef(),{state,updatedAt:new Date()},{merge:true});tx.set(work.doc(r.id),{operationId:input.operationId,grant:key,submittedAt:new Date(now()).toISOString(),source,file});return true;
     });committed=true;
    }catch(error){

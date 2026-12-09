@@ -4,7 +4,7 @@ const TESTING = import.meta.env.VITE_DRIVEWISE_TESTING === true
 import {dashboardTotals} from './drivewise-dashboard'
 export default function DrivewiseHeader({data,volunteerRange=volunteerYearRange(),activeView,repairScope,canRepair,canView,canLegacyAdmin,onView,onRepairs,onNewRepair,onNewSupply,onInvoices,onLogout,onWorkflow}) {
   const totals=dashboardTotals(data.repairs||[])
-  const volunteer=volunteerHoursSummary(data.repairs||[],volunteerRange)
+  const volunteer=volunteerHoursSummary(data.repairs||[],volunteerRange,data.workflow||{})
   const supply=activeView==='supplyRecords'||activeView==='supplies'
   const finance=['supplyRecords','supplies','invoices','customerPayments'].includes(activeView)
   const current=(view,scope)=>activeView===view&&(!scope||repairScope===scope)

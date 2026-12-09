@@ -258,3 +258,20 @@ test('external diagnostic submission readies existing Step 4, which still requir
  const input={operationId:randomUUID(),revision:r.revision,mechanicId:'tim-morningstar'};await assert.rejects(f.service.activate(r.id,input,'Staff'),/charge/);
  f.rows.set('drivewiseCustomerAccounts/'+r.id,{chargeCents:0,payments:[]});const assigned=await f.service.activate(r.id,input,'Staff');assert.equal(assigned.workflowStatus,'live');assert.equal(assigned.diagnosticPerson,'Sample Diagnostician');assert.equal(assigned.diagnosticSubmission.file.storagePath,'drivewiseInvoices/sample/diagnostic.pdf');
 });
+
+test('staff diagnostic hour overrides preserve actual history and reset on reschedule without changing mechanic hours',async()=>{
+ const f=fixture();let r=await f.service.create(application(),'Staff');r=await reviewedAndScheduled(f,r)
+ const input=()=>({operationId:randomUUID(),revision:r.revision,notes:'Checked brakes',partsOrdered:'Pads'})
+ const before=structuredClone(f.rows.get('appState/drivewise'));await assert.rejects(f.service.diagnostic(r.id,{...input(),diagnosticHours:'25'},'Staff'),/diagnostic hours/);assert.deepEqual(f.rows.get('appState/drivewise'),before)
+ r=await f.service.diagnostic(r.id,{...input(),diagnosticHours:'1.25'},'Staff');assert.equal(r.diagnosticHours,1.25);assert.equal(r.diagnosticHoursHistory[0].by,'Staff')
+ r=await f.service.diagnostic(r.id,input(),'Staff');assert.equal(r.diagnosticHours,1.25)
+ r=await f.service.diagnostic(r.id,{...input(),diagnosticHours:'0'},'Staff');assert.equal(r.diagnosticHours,0)
+ r=await f.service.schedule(r.id,{operationId:randomUUID(),revision:r.revision,date:'2026-11-30',time:'15:30'},'Staff');assert.equal(r.diagnosticHours,null);assert.equal(r.diagnosticHoursHistory.at(-1).from,0);assert.equal(r.diagnosticHoursHistory.at(-1).date,'2026-11-23');assert.equal(f.rows.get('drivewiseMechanicWork/'+r.id),undefined)
+});
+
+test('repair completed at diagnostics keeps diagnostic and repair hours separate and rejects malformed overrides atomically',async()=>{
+ const f=fixture();let r=await f.service.create(application(),'Staff');r=await reviewedAndScheduled(f,r)
+ const values={operationId:randomUUID(),revision:r.revision,name:'Sample mechanic',approxHours:'1',chargeAmount:'0',diagnosticHours:'0.5'}
+ const state=structuredClone(f.rows.get('appState/drivewise'));await assert.rejects(f.service.completeDiagnostic(r.id,{...values,diagnosticHours:'25'},'Staff'),/diagnostic hours/);assert.deepEqual(f.rows.get('appState/drivewise'),state);assert.equal(f.rows.has('drivewiseMechanicWork/'+r.id),false);assert.equal(f.rows.has('drivewiseCustomerAccounts/'+r.id),false)
+ r=await f.service.completeDiagnostic(r.id,values,'Staff');assert.equal(r.diagnosticHours,.5);assert.equal(f.rows.get('drivewiseMechanicWork/'+r.id).approxHours,1)
+});

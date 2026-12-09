@@ -10,13 +10,15 @@ async function diagnosticForm(repair,{url='',key='',values={}}={}){
  const wrap=(value,width,maxLines)=>{const words=safe(value).replace(/\s+/g,' ').split(' '),lines=[];let line='';for(const word of words){if(font.widthOfTextAtSize(line+' '+word,10)>width&&line){lines.push(line);line=word;}else line+=(line?' ':'')+word;}if(line)lines.push(line);if(lines.length>maxLines){lines.length=maxLines;lines[maxLines-1]=lines[maxLines-1].slice(0,-3)+'...';}return lines.join('\n');};
  let y=698;for(const[label,value]of [['Customer',repair.ownerName],['Vehicle',[repair.year,repair.make,repair.model].filter(Boolean).join(' ')],['VIN / mileage',[repair.vin,repair.mileage??''].filter(v=>v!=='').join(' / ')],['Phone / email',[repair.phone,repair.email].filter(Boolean).join(' / ')],['Appointment',repair.diagnostic?repair.diagnostic.date+' at '+repair.diagnostic.time+' (Indiana time)':'Not scheduled']]){text(label,40,y,9,bold);text(wrap(value,422,2),140,y,10);y-=30;}
  text('Repair requested',40,537,10,bold);text(wrap(repair.neededRepairs,528,4),40,520,10);
- const field=(name,label,top,height,max,value='',multiline=false)=>{text(label,40,top+height+8,10,bold);const f=form.createTextField(name);f.setMaxLength(max);if(multiline)f.enableMultiline();f.setText(safe(value));f.addToPage(page,{x:40,y:top,width:532,height,font,borderWidth:.8,borderColor:rgb(.65,.72,.77),backgroundColor:rgb(.96,.98,1)});f.setFontSize(10);return f;};
- field('diagnostic_name','Person completing diagnostics *',426,26,150,values.name);
+ const field=(name,label,top,height,max,value='',multiline=false,x=40,width=532)=>{text(label,x,top+height+8,10,bold);const f=form.createTextField(name);f.setMaxLength(max);if(multiline)f.enableMultiline();f.setText(safe(value));f.addToPage(page,{x,y:top,width,height,font,borderWidth:.8,borderColor:rgb(.65,.72,.77),backgroundColor:rgb(.96,.98,1)});f.setFontSize(10);return f;};
+ field('diagnostic_name','Person completing diagnostics *',426,26,150,values.name,false,40,340);
+ field('diagnostic_hours','Diagnostic hours (optional)',426,26,5,values.diagnosticHours??'',false,400,172);
  field('diagnostic_notes','Diagnostic findings *',257,139,6000,values.notes,true);
  const noParts=form.createCheckBox('no_parts');noParts.addToPage(page,{x:40,y:227,width:13,height:13,borderWidth:1});if(values.noParts)noParts.check();text('No parts are needed (otherwise list parts below)',60,230,10);
  field('diagnostic_parts','Parts ordered / needed',87,110,6000,values.partsOrdered,true);
  // Hidden read-only fields bind uploads to one issued request and appointment.
  for(const[name,value]of Object.entries({dtm_request:repair.id,dtm_grant:key})){const f=form.createTextField(name);f.setText(String(value));f.enableReadOnly();}
+ text('Diagnostic hours: blank uses Setup default; enter 0 for no diagnostic time.',40,76,9);
  text('Fill this form, save the PDF, then upload it through your diagnostic link.',40,62,9);
  if(url){text('Open diagnostic link to upload and submit this saved PDF',40,44,10,bold);const annotation=doc.context.obj({Type:'Annot',Subtype:'Link',Rect:[40,38,570,58],Border:[0,0,0],A:{Type:'Action',S:'URI',URI:PDFString.of(url)}});page.node.addAnnot(doc.context.register(annotation));}
  else text('Staff copy: submit results in DriveWise or use your assigned diagnostic link.',40,44,9);
