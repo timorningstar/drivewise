@@ -850,7 +850,13 @@ exports.drivewiseApi = onRequest({cors: true, invoker: "public",timeoutSeconds:1
       const token=request.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
       if(!await verifyMetricsCaller(token)){sendJson(response,403,{error:'DTM reporting service identity required.'});return;}
       const [state,work]=await Promise.all([readState(),mechanicWork.get()]);
-      sendJson(response,200,drivewiseMetrics(state.repairs,new Map(work.docs.map(doc=>[doc.id,doc.data()])),request.query.from,request.query.through));return;
+      const workMap=new Map(work.docs.map(doc=>[doc.id,doc.data()]));
+      if(request.query.kind==='volunteer-hours'){
+        const {dateRange}=require('./service-metrics'),{volunteerHoursAggregate}=await import('./volunteer-hours.mjs');
+        const range=dateRange(request.query.from,request.query.through),settings=await workflow.config();
+        sendJson(response,200,volunteerHoursAggregate(state.repairs.map(repair=>({...repair,mechanic:workMap.get(repair.id)||repair.mechanic})),range,settings));return;
+      }
+      sendJson(response,200,drivewiseMetrics(state.repairs,workMap,request.query.from,request.query.through));return;
     }
     if(request.method==='POST'&&path==='/drivewise-move-invoice'){
       const session=await requireAdmin(request,['full','admin','schedule','accounting']);

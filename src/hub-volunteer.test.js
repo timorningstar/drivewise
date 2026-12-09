@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import{volunteerHoursAggregate,volunteerHoursSummary}from'../functions/volunteer-hours.mjs';
+test('Hub DriveWise aggregate uses dashboard calculation exactly and exposes no repair/person records',()=>{
+ const repairs=[{id:'PRIVATE-1',ownerName:'PRIVATE PERSON',workflowStatus:'live',diagnostic:{date:'2026-12-14'},repairDate:'2026-12-15',mechanic:{approxHours:1.25}},{id:'PRIVATE-2',historicalComplete:true,repairDate:'2026-11-01'}],range={from:'2026-01-01',through:'2026-12-31'},settings={diagnosticDefaultHours:2};
+ const full=volunteerHoursSummary(repairs,range,settings),aggregate=volunteerHoursAggregate(repairs,range,settings);assert.equal(aggregate.total,full.hours);assert.equal(aggregate.recorded,1);assert.equal(aggregate.estimated,1);assert.equal(aggregate.missing,1);assert.equal(aggregate.months[0].diagnosticHours,2);assert.equal(aggregate.months[0].repairHours,1.25);assert(!JSON.stringify(aggregate).includes('PRIVATE'));assert.equal(aggregate.rows,undefined);
+});
