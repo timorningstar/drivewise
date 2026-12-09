@@ -1,8 +1,10 @@
+import {volunteerHoursSummary,volunteerHoursLabel,volunteerYearRange} from './volunteer-hours'
 const WORKFLOW = true
 const TESTING = import.meta.env.VITE_DRIVEWISE_TESTING === true
 import {dashboardTotals} from './drivewise-dashboard'
-export default function DrivewiseHeader({data,activeView,repairScope,canRepair,canView,canLegacyAdmin,onView,onRepairs,onNewRepair,onNewSupply,onInvoices,onLogout,onWorkflow}) {
+export default function DrivewiseHeader({data,volunteerRange=volunteerYearRange(),activeView,repairScope,canRepair,canView,canLegacyAdmin,onView,onRepairs,onNewRepair,onNewSupply,onInvoices,onLogout,onWorkflow}) {
   const totals=dashboardTotals(data.repairs||[])
+  const volunteer=volunteerHoursSummary(data.repairs||[],volunteerRange)
   const supply=activeView==='supplyRecords'||activeView==='supplies'
   const finance=['supplyRecords','supplies','invoices','customerPayments'].includes(activeView)
   const current=(view,scope)=>activeView===view&&(!scope||repairScope===scope)
@@ -23,6 +25,7 @@ export default function DrivewiseHeader({data,activeView,repairScope,canRepair,c
           <button type="button" className="dw-stat" aria-current={current('repairs','open')?'page':undefined} onClick={()=>onRepairs('open')}><small>{WORKFLOW?'Live repairs':'Open repairs'}</small><strong>{totals.open}</strong></button>
           <button type="button" className="dw-stat" aria-current={current('repairs','completed')?'page':undefined} onClick={()=>onRepairs('completed')}><small>Completed repairs</small><strong>{totals.completed}</strong></button>
           <button type="button" className="dw-stat" aria-current={activeView==='customerPayments'?'page':undefined} onClick={()=>onView('customerPayments')}><small>Customer balances due</small><strong>{new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(totals.balanceCents/100)}</strong></button>
+          <button type="button" className="dw-stat" aria-current={activeView==='volunteerHours'?'page':undefined} onClick={()=>onView('volunteerHours')}><small>Volunteer hours</small><strong>{volunteerHoursLabel(volunteer)}</strong><span className="dw-stat-note">{volunteerRange.from.endsWith('-01-01')&&volunteerRange.through===volunteerRange.from.slice(0,4)+'-12-31'?volunteerRange.from.slice(0,4):<>{volunteerRange.from}<br/>{volunteerRange.through}</>}</span></button>
           {!WORKFLOW&&<button type="button" className="dw-stat" aria-current={activeView==='invoices'?'page':undefined} onClick={onInvoices}><small>Unchecked invoices</small><strong>{totals.unchecked}</strong></button>}
         </div>
         {WORKFLOW?<>

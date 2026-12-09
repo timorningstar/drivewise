@@ -1,3 +1,5 @@
+import VolunteerHours from './VolunteerHours'
+import {volunteerYearRange} from './volunteer-hours'
 import{canReopenRepair,canEditRepair}from'./repair-correction-access'
 import CustomerPaymentSummary from './CustomerPaymentSummary'
 import RepairDateRange from './RepairDateRange'
@@ -112,6 +114,7 @@ function DrivewiseAdminApp() {
   const [activeView, setActiveView] = useState(WORKFLOW?'workflow':'repairs')
   const [workflowSelection,setWorkflowSelection]=useState('')
   const [completedDates,setCompletedDates]=useState({from:'',through:''})
+  const [volunteerRange,setVolunteerRange]=useState(volunteerYearRange)
   const [repairScope,setRepairScope] = useState('open')
   const [filters, setFilters] = useState({ vendor: 'all', statement: 'unchecked' })
   const [supplyFilters, setSupplyFilters] = useState({ vendor: 'all', statement: 'unchecked' })
@@ -1022,13 +1025,14 @@ function DrivewiseAdminApp() {
         }
       }}/>}
       {share&&<div className="mechanic-backdrop"><section role="dialog" aria-modal="true" aria-label="Share mechanic repair link" className="panel mechanic-share"><h2>Share mechanic repair link</h2><p>The mechanic can use this link for 30 days without signing in. Creating another link replaces the previous one.</p><label>Repair link<input readOnly value={share.url}/></label><div className="header-actions"><button type="button" onClick={()=>navigator.clipboard.writeText(share.url).then(()=>setMessage('Link copied.')).catch(()=>setMessage('Select and copy the repair link.'))}>Copy link</button><a href={'mailto:?subject='+encodeURIComponent('DTM vehicle repair')+'&body='+encodeURIComponent('Please review and complete this vehicle repair: '+share.url+'\nThis link expires in 30 days.')}>Email repair link</a><button type="button" onClick={()=>setShare(null)}>Close</button></div></section></div>}
-      <DrivewiseHeader data={data} activeView={activeView} repairScope={repairScope} canRepair={canManageDrivewiseRepairs} canView={canViewDrivewiseRecords} canLegacyAdmin={canManageMainAccount} onWorkflow={downloadWorkflow}
+      <DrivewiseHeader volunteerRange={volunteerRange} data={data} activeView={activeView} repairScope={repairScope} canRepair={canManageDrivewiseRepairs} canView={canViewDrivewiseRecords} canLegacyAdmin={canManageMainAccount} onWorkflow={downloadWorkflow}
         onView={setActiveView} onRepairs={scope=>{setRepairScope(scope);setActiveView('repairs')}} onNewRepair={WORKFLOW?()=>setActiveView('newApplication'):startNewRepair} onNewSupply={startShopSupplies}
         onInvoices={()=>{setFilters({vendor:'all',statement:'unchecked'});setActiveView('invoices')}} onLogout={logout}/>
 
 
       <section className="admin-shell drivewise-shell">
         {WORKFLOW&&['workflow','diagnostics','newApplication'].includes(activeView)&&<IntakeWorkflow key={activeView} data={data} request={customerRequest} onData={value=>setData(normalizeDrivewisePayload(value))} newRequest={activeView==='newApplication'} initialFilter={activeView==='diagnostics'?'diagnostics':'open'} initialId={activeView==='diagnostics'?'':workflowSelection} onView={setActiveView}/>}
+        {canViewDrivewiseRecords&&activeView==='volunteerHours'&&<VolunteerHours repairs={repairs} range={volunteerRange} onChange={setVolunteerRange}/>}
         {WORKFLOW&&data.role==='full'&&activeView==='setup'&&<DrivewiseSetup initial={data.workflow} request={customerRequest} onData={value=>setData(normalizeDrivewisePayload(value))}/>}
         {canViewDrivewiseRecords&&activeView==='customerPayments'&&<CustomerPayments repairs={repairs} role={data.role} request={customerRequest} onAccount={(id,account)=>{
           setData(current=>({...current,repairs:current.repairs.map(r=>r.id===id?{...r,customerAccount:account}:r)}))
