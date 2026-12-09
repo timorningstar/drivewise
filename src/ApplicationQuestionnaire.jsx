@@ -3,13 +3,13 @@ export const applicationIntroduction='Reliable transportation is essential for g
 function Required(){return <span className="application-required"> (required)</span>}
 function Text({name,label,required=false,multiline=false,hint,...props}){return <label className="application-field"><span>{label}{required&&<Required/>}</span>{hint&&<small>{hint}</small>}{multiline?<textarea name={name} required={required} rows={3} {...props}/>:<input name={name} required={required} {...props}/>}</label>}
 function YesNo({name,label,value,onChange}){return <fieldset className="application-choice"><legend>{label}<Required/></legend><div>{['yes','no'].map(option=><label key={option}><input type="radio" name={name} value={option} required {...(value!==undefined?{checked:value===option}:{})} onChange={onChange?e=>onChange(e.target.value):undefined}/><span>{option==='yes'?'Yes':'No'}</span></label>)}</div></fieldset>}
-export default function ApplicationQuestionnaire(){
+export default function ApplicationQuestionnaire({initial={}}){
  const[participant,setParticipant]=useState('')
  return <>
  <input type="hidden" name="formVersion" value="2"/>
  <p className="application-introduction">{applicationIntroduction}</p>
  <section className="application-section" aria-label="Contact information">
- <fieldset className="application-name"><legend>Name<Required/></legend><div className="application-name-grid"><Text name="firstName" label="First name" required maxLength={74} autoComplete="given-name"/><Text name="lastName" label="Last name" required maxLength={75} autoComplete="family-name"/></div></fieldset>
+ <fieldset className="application-name"><legend>Name<Required/></legend><div className="application-name-grid"><Text name="firstName" defaultValue={initial.firstName||''} label="First name" required maxLength={74} autoComplete="given-name"/><Text name="lastName" defaultValue={initial.lastName||''} label="Last name" required maxLength={75} autoComplete="family-name"/></div></fieldset>
  <Text name="phone" label="Phone" type="tel" required maxLength={50} autoComplete="tel"/>
  <Text name="email" label="Email" type="email" maxLength={254} autoComplete="email"/>
  <YesNo name="participant" label="Are you a DTM program participant?" value={participant} onChange={setParticipant}/>
@@ -28,7 +28,7 @@ export default function ApplicationQuestionnaire(){
  <YesNo name="insured" label="Is the vehicle currently insured?"/>
  <Text name="vehicleLocation" label="Current location of vehicle" required maxLength={500}/>
  <YesNo name="mechanicDiagnosis" label="Has the vehicle been diagnosed by a mechanic?"/>
- <Text name="neededRepairs" label="What repairs need to be done on the vehicle?" hint="Please describe the issues you’re experiencing." required multiline maxLength={6000}/>
+ <Text name="neededRepairs" defaultValue={initial.neededRepairs||''} label="What repairs need to be done on the vehicle?" hint="Please describe the issues you’re experiencing." required multiline maxLength={6000}/>
  <Text name="recentRepairs" label="Any recent major repairs or accidents?" hint="If so, include when they occurred." multiline maxLength={1500}/>
  </section>
  <section className="application-section" aria-labelledby="application-financial"><h2 id="application-financial">Financial &amp; support</h2>

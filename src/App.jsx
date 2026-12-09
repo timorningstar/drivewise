@@ -2015,7 +2015,7 @@ function App() {
   const [diagnosticSample]=useState(readDiagnosticSample);
   const [diagnosticToken]=useState(()=>{const params=new URLSearchParams(window.location.hash.slice(1)),token=params.get('diagnostic');if(token){sessionStorage.setItem('drivewise-diagnostic-link',token);window.history.replaceState(null,'',window.location.pathname+'#diagnostic');return token;}return window.location.hash==='#diagnostic'?sessionStorage.getItem('drivewise-diagnostic-link'):null;});
   const [mechanicToken]=useState(()=>{const params=new URLSearchParams(window.location.hash.slice(1));const token=params.get('mechanic');if(token){sessionStorage.setItem('drivewise-mechanic-link',token);window.history.replaceState(null,'',window.location.pathname+'#mechanic');return token;}return window.location.hash==='#mechanic'?sessionStorage.getItem('drivewise-mechanic-link'):null;});
-  if(WORKFLOW&&window.location.hash==='#apply')return <CustomerApplication/>
+  if(WORKFLOW&&window.location.hash.split('&')[0]==='#apply')return <CustomerApplication/>
   if(diagnosticSample)return diagnosticSample.error?<main className="mechanic-page"><section className="panel"><h1>Sample preview unavailable</h1><p>Open the complete sample link from your email. No request has been changed.</p></section></main>:<DiagnosticPage sample={diagnosticSample}/>
   return diagnosticToken?<DiagnosticPage token={diagnosticToken}/>:mechanicToken?<MechanicPage token={mechanicToken}/>:<DrivewiseAdminApp />
 }
